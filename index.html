@@ -1120,81 +1120,37 @@ const T = $('#toast'); let tT = 0;
 function toast(msg){ T.textContent = msg; T.classList.add('show'); clearTimeout(tT); tT = setTimeout(() => T.classList.remove('show'), 2600); }
 function shake(el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 
-/* ---------- الموسيقى: صندوق موسيقى (كانون باخلبل — ملكية عامة) ---------- */
+/* ---------- الموسيقى ---------- */
 const music = (function(){
   const btn = $('#music');
-  const CH = [[50,[62,66,69,74]],[45,[57,61,64,69]],[47,[59,62,66,71]],[42,[54,57,61,66]],
-              [43,[55,59,62,67]],[50,[62,66,69,74]],[43,[55,59,62,67]],[45,[57,61,64,69]]];
-  const MEL2 = [78,76,74,73,71,69,71,73];
-  const MEL3 = [[78,74],[76,73],[74,71],[73,69],[71,74],[69,78],[71,79],[73,76]];
-  const BAR = 2;
-  let ac = null, bus = null, nextT = 0, k = 0, on = false;
-  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-  function impulse(sec){
-    const n = Math.floor(ac.sampleRate * sec), b = ac.createBuffer(2, n, ac.sampleRate);
-    for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
-    return b;
-  }
-  function note(t, m, v, dur){
-    const fr = hz(m);
-    [[1,1,dur],[2,.3,dur*.5],[3.01,.1,dur*.28],[4.18,.05,dur*.14]].forEach(([mul, a, d]) => {
-      if (fr * mul > 9000) return;
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine'; o.frequency.value = fr * mul;
-      g.gain.setValueAtTime(.0001, t);
-      g.gain.exponentialRampToValueAtTime(v * a, t + .005);
-      g.gain.exponentialRampToValueAtTime(.0001, t + d);
-      o.connect(g); g.connect(bus); o.start(t); o.stop(t + d + .05);
-    });
-  }
-  function bar(t, n){
-    const pass = Math.floor(n / 8), i = n % 8, mode = pass === 0 ? 0 : (pass % 2 ? 1 : 2);
-    const [b, ar] = CH[i];
-    note(t, b, .3, 3.2); note(t, b + 12, .1, 2.2);
-    if (mode === 1){
-      [0,1,2,3,2,1,2,3].forEach((x, j) => note(t + j * .25, ar[x], j % 4 ? .1 : .14, 1.6));
-      note(t, MEL2[i], .26, 2.4);
-    } else {
-      [0,1,2,3].forEach((x, j) => note(t + j * .5, ar[x], .13, 1.9));
-    }
-    if (mode === 2){ note(t, MEL3[i][0], .24, 1.6); note(t + 1, MEL3[i][1], .22, 1.6); }
-  }
-  function pump(){
-    if (!ac || ac.state !== 'running') return;
-    while (ac.currentTime > nextT - 2.5){ bar(nextT, k++); nextT += BAR; }
-  }
+  const au = new Audio('audio/wedding-music.mp3');
+  au.loop = true; au.preload = 'auto'; au.volume = 0;
+  let on = false, fade = null;
   function ui(v){
     on = v; btn.classList.toggle('on', v);
     btn.setAttribute('aria-pressed', String(v));
     btn.setAttribute('aria-label', v ? 'إيقاف الموسيقى' : 'تشغيل الموسيقى');
   }
-  function start(){
-    try{
-      if (!ac){
-        const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-        ac = new C();
-        const master = ac.createGain(), comp = ac.createDynamicsCompressor(), rev = ac.createConvolver();
-        const wet = ac.createGain(), dry = ac.createGain();
-        comp.threshold.value = -14; comp.ratio.value = 3;
-        rev.buffer = impulse(2.8); wet.gain.value = .35; dry.gain.value = .8;
-        bus = ac.createGain();
-        bus.connect(dry); bus.connect(rev); rev.connect(wet);
-        dry.connect(master); wet.connect(master); master.connect(comp); comp.connect(ac.destination);
-        master.gain.setValueAtTime(0, ac.currentTime);
-        master.gain.linearRampToValueAtTime(.6, ac.currentTime + 2.5);
-        nextT = ac.currentTime + .15;
-        setInterval(pump, 400);
-      }
-      if (ac.state !== 'running') ac.resume().then(pump);
-      pump(); ui(true);
-    }catch(e){ ui(false); }
+  function fadeTo(target, ms, done){
+    clearInterval(fade);
+    const from = au.volume, t0 = performance.now();
+    fade = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      au.volume = from + (target - from) * k;
+      if (k >= 1){ clearInterval(fade); done && done(); }
+    }, 50);
   }
-  function stop(){ if (ac && ac.state === 'running') ac.suspend(); ui(false); }
+  function start(){
+    const p = au.play();
+    ui(true);
+    if (p && p.catch) p.catch(() => ui(false));
+    fadeTo(.8, 1800);
+  }
+  function stop(){ ui(false); fadeTo(0, 400, () => au.pause()); }
   btn.addEventListener('click', () => on ? stop() : start());
   document.addEventListener('visibilitychange', () => {
-    if (!ac) return;
-    if (document.hidden){ if (ac.state === 'running') ac.suspend(); }
-    else if (on) ac.resume();
+    if (document.hidden) au.pause();
+    else if (on) au.play().catch(() => ui(false));
   });
   return { start };
 })();
