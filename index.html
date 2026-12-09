@@ -889,7 +889,7 @@ const CONFIG = {
   date: '2026-12-28T18:00:00+02:00',   // ميعاد الفرح (والعد التنازلي بيحسب عليه)
   hours: 6,                             // مدة الحفل للتقويم
   weekday: 'الإثنين',
-  timeText: 'الساعة السادسة مساءً',
+  timeText: 'الساعة 18:00',
   guestsTime: '19:30',
   startTime: '20:00',
   venue: 'مسجد الزهراء',
@@ -932,7 +932,7 @@ const DATA = Object.assign({}, CONFIG, {
   cityLine: 'محافظة ' + CONFIG.city + '، مصر',
   venueLine: [CONFIG.venue, CONFIG.city].filter(Boolean).join(' — '),
   place: [CONFIG.venue, CONFIG.city].filter(Boolean).join('، '),
-  clock: (() => { const h = +CONFIG.date.slice(11, 13); return ((h % 12) || 12) + ':' + CONFIG.date.slice(14, 16) + (h < 12 ? ' صباحًا' : ' مساءً'); })()
+  clock: CONFIG.date.slice(11, 16)
 });
 document.querySelectorAll('[data-k]').forEach(el => { const v = DATA[el.dataset.k]; if (v != null) el.textContent = v; });
 CONFIG.invite.forEach(line => {
